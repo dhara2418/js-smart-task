@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Smart Task & Habit Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-gray-100 p-6">
+  <h1 class="text-3xl font-bold text-center mb-6">📝 Smart Task & Habit Tracker</h1>
+
+  <!-- Task Form -->
+  <div class="max-w-xl mx-auto bg-white shadow p-5 rounded mb-6">
+      <h2 class="text-xl font-semibold mb-3">Add Task</h2>
+      
+      <input id="title" placeholder="Task Title" 
+             class="w-full border p-2 mb-2 rounded" />
+
+      <input id="description" placeholder="Description" 
+             class="w-full border p-2 mb-2 rounded" />
+
+      <input id="category" placeholder="Category" 
+             class="w-full border p-2 mb-2 rounded" />
+
+      <input id="dueDate" type="date" 
+             class="w-full border p-2 mb-3 rounded" />
+
+      <button id="addBtn" 
+              class="bg-blue-600 text-white w-full p-2 rounded hover:bg-blue-700">
+              Add Task
+      </button>
+  </div>
+
+ 
+  <div class="max-w-xl mx-auto bg-white shadow p-5 rounded mb-6 flex gap-3">
+      <input id="searchInput" class="flex-1 border p-2 rounded" placeholder="Search tasks..." />
+
+      <select id="filterSelect" class="border p-2 rounded">
+          <option value="all">All</option>
+          <option value="completed">Completed</option>
+          <option value="pending">Pending</option>
+          <option value="overdue">Overdue</option>
+      </select>
+  </div>
+
+  
+  <div class="max-w-xl mx-auto bg-white shadow p-5 rounded mb-6" id="dashboard"></div>
+
+ 
+  <div class="max-w-xl mx-auto">
+      <h2 class="text-xl font-semibold mb-3">Task List</h2>
+      <div id="taskList"></div>
+  </div>
+
+
+<script>
+
+class Task {
+    constructor(title, description, category, dueDate) {
+        this.id = Date.now();
+        this.title = title;
+        this.description = description;
+        this.category = category;
+        this.dueDate = dueDate;
+        this.completed = false;
+    }
+
+    markComplete() {
+        this.completed = true;
+    }
+}
+
+class SpecialHabit extends Task {
+    constructor(title, description, category, dueDate, streak = 0) {
+        super(title, description, category, dueDate);
+        this.streak = streak;
+    }
+
+    increaseStreak() {
+        this.streak++;
+    }
+}
+
+let tasks = [];
+
+
+document.querySelector("#addBtn").addEventListener("click", () => {
+    const title = document.querySelector("#title").value;
+    const description = document.querySelector("#description").value;
+    const category = document.querySelector("#category").value;
+    const dueDate = document.querySelector("#dueDate").value;
+
+    if (!title) return alert("Title is required!");
+
+    const task = new Task(title, description, category, dueDate);
+    tasks.push(task);
+
+    renderTasks();
+    updateDashboard();
+
+    document.querySelector("#title").value = "";
+    document.querySelector("#description").value = "";
+    document.querySelector("#category").value = "";
+    document.querySelector("#dueDate").value = "";
+});
+
+
+function renderTasks() {
+    const list = document.querySelector("#taskList");
+    const searchText = document.querySelector("#searchInput").value.toLowerCase();
+    const filter = document.querySelector("#filterSelect").value;
+
+    list.innerHTML = "";
+
+    let filtered = tasks.filter(t => 
+        t.title.toLowerCase().includes(searchText) ||
+        t.category.toLowerCase().includes(searchText)
+    );
+
+    if (filter === "completed") {
+        filtered = filtered.filter(t => t.completed);
+    } else if (filter === "pending") {
+        filtered = filtered.filter(t => !t.completed);
+    } else if (filter === "overdue") {
+        filtered = filtered.filter(t => !t.completed && isOverdue(t.dueDate));
+    }
+
+    filtered.forEach(task => {
+        const div = document.createElement("div");
+        div.className = "bg-white p-4 rounded shadow mb-3";
+
+        div.innerHTML = `
+            <h3 class="text-lg font-bold">${task.title}</h3>
+            <p>${task.description}</p>
+            <p class="text-sm text-gray-600">Category: ${task.category}</p>
+            <p class="text-sm text-gray-600">Due: ${task.dueDate || "No date"}</p>
+            <p class="font-semibold ${task.completed ? 'text-green-600' : 'text-red-600'}">
+                Status: ${task.completed ? "Completed" : "Pending"}
+            </p>
+
+            <button class="bg-green-600 text-white px-3 py-1 rounded mr-3 completeBtn">Complete</button>
+            <button class="bg-red-600 text-white px-3 py-1 rounded deleteBtn">Delete</button>
+        `;
+
+        
+        div.querySelector(".completeBtn").addEventListener("click", () => {
+            task.markComplete();
+            renderTasks();
+            updateDashboard();
+        });
+
+        
+        div.querySelector(".deleteBtn").addEventListener("click", () => {
+            tasks = tasks.filter(t => t.id !== task.id);
+            renderTasks();
+            updateDashboard();
+        });
+
+        list.appendChild(div);
+    });
+}
+
+
+function updateDashboard() {
+    const total = tasks.length;
+    const completed = tasks.filter(t => t.completed).length;
+    const pending = tasks.filter(t => !t.completed).length;
+    const overdue = tasks.filter(t => !t.completed && isOverdue(t.dueDate)).length;
+
+    const progress = total ? Math.round((completed / total) * 100) : 0;
+
+    document.querySelector("#dashboard").innerHTML = `
+        <h2 class="text-xl font-semibold mb-2">Dashboard</h2>
+        <p><strong>Total Tasks:</strong> ${total}</p>
+        <p><strong>Completed:</strong> ${completed}</p>
+        <p><strong>Pending:</strong> ${pending}</p>
+        <p><strong>Overdue:</strong> ${overdue}</p>
+        <p><strong>Progress:</strong> ${progress}%</p>
+    `;
+}
+
+function isOverdue(date) {
+    if (!date) return false;
+    return new Date(date) < new Date();
+}
+
+
+document.querySelector("#searchInput").addEventListener("input", renderTasks);
+document.querySelector("#filterSelect").addEventListener("change", renderTasks);
+
+</script>
+
+</body>
+</html>
